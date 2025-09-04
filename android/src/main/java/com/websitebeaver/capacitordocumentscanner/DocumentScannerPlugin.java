@@ -8,6 +8,8 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import com.websitebeaver.documentscanner.DocumentScanner;
 import com.websitebeaver.documentscanner.constants.DocumentScannerExtra;
 import java.util.ArrayList;
@@ -16,7 +18,19 @@ import java.util.ArrayList;
  * This class is used to start a document scan. It accepts parameters used to customize
  * the document scan, and callback parameters.
  */
-@CapacitorPlugin(name = "DocumentScanner")
+@CapacitorPlugin(
+    name = "DocumentScanner",
+    permissions = {
+        @Permission(
+            strings = { android.Manifest.permission.CAMERA },
+            alias = "camera"
+        ),
+        @Permission(
+            strings = { android.Manifest.permission.WRITE_EXTERNAL_STORAGE },
+            alias = "storage"
+        )
+    }
+)
 public class DocumentScannerPlugin extends Plugin {
 
     /**
@@ -31,6 +45,24 @@ public class DocumentScannerPlugin extends Plugin {
      */
     @PluginMethod
     public void scanDocument(PluginCall call) {
+        if (!hasRequiredPermissions()) {
+            requestAllPermissions(call, "scanDocumentWithPermissions");
+            return;
+        }
+
+        startDocumentScan(call);
+    }
+
+    @PermissionCallback
+    private void scanDocumentWithPermissions(PluginCall call) {
+        if (getPermissionState("camera") == com.getcapacitor.PermissionState.GRANTED) {
+            startDocumentScan(call);
+        } else {
+            call.reject("Camera permission is required to scan documents");
+        }
+    }
+
+    private void startDocumentScan(PluginCall call) {
         JSObject response = new JSObject();
 
         // create a document scanner

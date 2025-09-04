@@ -4,4 +4,3 @@ const DocumentScanner = registerPlugin('DocumentScanner', {
 });
 export * from './definitions';
 export { DocumentScanner };
-//# sourceMappingURL=index.js.map
