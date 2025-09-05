@@ -26,8 +26,15 @@ import java.util.ArrayList;
             alias = "camera"
         ),
         @Permission(
-            strings = { android.Manifest.permission.WRITE_EXTERNAL_STORAGE },
+            strings = {
+                android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                android.Manifest.permission.READ_EXTERNAL_STORAGE
+            },
             alias = "storage"
+        ),
+        @Permission(
+            strings = { android.Manifest.permission.READ_MEDIA_IMAGES },
+            alias = "readMediaImages"
         )
     }
 )
@@ -45,24 +52,56 @@ public class DocumentScannerPlugin extends Plugin {
      */
     @PluginMethod
     public void scanDocument(PluginCall call) {
-        if (!hasRequiredPermissions()) {
-            requestAllPermissions(call, "scanDocumentWithPermissions");
+        // Always check and request camera permission
+        if (getPermissionState("camera") != com.getcapacitor.PermissionState.GRANTED) {
+            requestPermissionForAlias("camera", call, "handleCameraPermission");
             return;
+        }
+
+        // Check storage permissions based on Android version
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            // Android 13+ uses READ_MEDIA_IMAGES
+            if (getPermissionState("readMediaImages") != com.getcapacitor.PermissionState.GRANTED) {
+                requestPermissionForAlias("readMediaImages", call, "handleStoragePermission");
+                return;
+            }
+        } else {
+            // Older Android versions use WRITE_EXTERNAL_STORAGE
+            if (getPermissionState("storage") != com.getcapacitor.PermissionState.GRANTED) {
+                requestPermissionForAlias("storage", call, "handleStoragePermission");
+                return;
+            }
         }
 
         startDocumentScan(call);
     }
 
     @PermissionCallback
-    private void scanDocumentWithPermissions(PluginCall call) {
+    private void handleCameraPermission(PluginCall call) {
         if (getPermissionState("camera") == com.getcapacitor.PermissionState.GRANTED) {
-            startDocumentScan(call);
+            // Camera permission granted, now check storage
+            scanDocument(call);
         } else {
             call.reject("Camera permission is required to scan documents");
         }
     }
 
-    private void startDocumentScan(PluginCall call) {
+    @PermissionCallback
+    private void handleStoragePermission(PluginCall call) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            if (getPermissionState("readMediaImages") == com.getcapacitor.PermissionState.GRANTED) {
+                startDocumentScan(call);
+            } else {
+                call.reject("Media access permission is required to save scanned documents");
+            }
+        } else {
+            if (getPermissionState("storage") == com.getcapacitor.PermissionState.GRANTED) {
+                startDocumentScan(call);
+            } else {
+                call.reject("Storage permission is required to save scanned documents");
+            }
+        }
+    }    private void startDocumentScan(PluginCall call) {
         JSObject response = new JSObject();
 
         // create a document scanner

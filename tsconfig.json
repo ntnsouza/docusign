@@ -17,7 +17,8 @@
     "noUncheckedIndexedAccess": false,
     "noImplicitOverride": false,
     "outDir": "./dist/esm",
-    "declarationDir": "./dist/esm"
+    "declarationDir": "./dist/esm",
+    "skipLibCheck": true
   },
   "include": [
     "src/**/*"
